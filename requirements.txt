@@ -1,0 +1,6 @@
+pandas
+geopandas
+geopy
+numpy
+scipy
+openpyxl
