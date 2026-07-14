@@ -1,7 +1,5 @@
 # ==========================================================
-# GEO AI MX v5.1 (Edición Web Móvil - Estable)
-# Autor: Arturo Sánchez Gómez
-# Enfocado a la Operación y Optimización de Rutas - Telmex
+# GEO AI MX v5.2 (Edición Web Móvil) 
 # ==========================================================
 
 import os
@@ -17,7 +15,7 @@ from scipy.spatial.distance import cdist
 
 # Configuración de la página en Streamlit
 st.set_page_config(
-    page_title="GEO AI MX v5.1",
+    page_title="GEO ASG MX",
     page_icon="📍",
     layout="centered",
     initial_sidebar_state="collapsed"
@@ -45,7 +43,7 @@ st.markdown("""
     </style>
 """, unsafe_allow_html=True)
 
-st.title("🗺️ GEO AI MX v5.1")
+st.title("🗺️ GEO ASG MX")
 st.subheader("Sistema de Logística y Enrutamiento Móvil")
 st.write("Optimiza tus rutas de trabajo en campo directo desde tu celular.")
 
@@ -68,7 +66,7 @@ with tab1:
         if st.button("🚀 Calcular Ruta Óptima y Crear Enlaces"):
             with st.spinner("Calculando logística y enrutamiento..."):
                 try:
-                    geolocator = Nominatim(user_agent="geo_ai_mx_v51_web")
+                    geolocator = Nominatim(user_agent="geo_ai_mx_v52_web")
                     
                     loc_salida = geolocator.geocode(dir_salida)
                     if not loc_salida:
@@ -167,7 +165,7 @@ with tab1:
                     st.error(f"Error en el procesamiento: {e}")
 
 # ==========================================================
-# PESTAÑA 2: GEOCODIFICACIÓN WEB
+# PESTAÑA 2: GEOCODIFICACIÓN WEB (CORREGIDA)
 # ==========================================================
 with tab2:
     st.header("🌐 Geocodificación Web")
@@ -179,7 +177,7 @@ with tab2:
             with st.spinner("Consultando servidores públicos..."):
                 try:
                     df = pd.read_excel(archivo_geo)
-                    geolocator = Nominatim(user_agent="geo_ai_mx_v51_web_converter")
+                    geolocator = Nominatim(user_agent="geo_ai_mx_v52_web_converter")
                     geocode_service = RateLimiter(geolocator.geocode, min_delay_seconds=1.1)
                     reverse_service = RateLimiter(geolocator.reverse, min_delay_seconds=1.1)
                     total = len(df)
@@ -188,7 +186,7 @@ with tab2:
                         columnas_dict = {c.upper().strip(): c for c in df.columns}
                         dir_col = next((columnas_dict[c] for c in ["DIRECCION", "DOMICILIO", "CALLE"] if c in columnas_dict), None)
                         if not dir_col:
-                            st.error("No se encontró columna 'DIRECCION' o 'DOMICILIO'.")
+                            st.error("No se encontró columna 'DIRECCION' o 'DOMICILIO' en el archivo.")
                         else:
                             df["LATITUD_WEB"] = None; df["LONGITUD_WEB"] = None
                             progreso_bar = st.progress(0)
@@ -198,19 +196,35 @@ with tab2:
                                     df.at[f, "LATITUD_WEB"] = loc.latitude
                                     df.at[f, "LONGITUD_WEB"] = loc.longitude
                                 progreso_bar.progress(int(((idx+1)/total)*100))
+                                
+                            st.success("¡Conversión Terminada!")
+                            buffer = io.BytesIO()
+                            with pd.ExcelWriter(buffer, engine='openpyxl') as writer:
+                                df.to_excel(writer, index=False)
+                            st.download_button("⬇️ Descargar Resultado", data=buffer.getvalue(), file_name="RESULTADO_WEB_CONVERTIDO.xlsx", mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
                     else:
+                        # CORRECCIÓN AQUÍ: Ampliado el criterio de búsqueda para nombres de columnas tolerantes a minúsculas y variaciones
                         columnas_dict = {c.upper().strip(): c for c in df.columns}
-                        lat_col = next((columnas_dict[c] for c in ["LAT", "LATITUD"] if c in columnas_dict), None)
-                        lon_col = next((columnas_dict[c] for c in ["LON", "LONGITUD"] if c in columnas_dict), None)
+                        lat_col = next((columnas_dict[c] for c in ["LAT", "LATITUD", "Y"] if c in columnas_dict), None)
+                        lon_col = next((columnas_dict[c] for c in ["LON", "LONG", "LONGITUD", "X"] if c in columnas_dict), None)
+                        
                         if not lat_col or not lon_col:
                             st.error("Faltan columnas de Latitud ('LAT') o Longitud ('LON') en tu Excel.")
                         else:
+                            # Asegurar la conversión numérica antes de pasar los datos a Geopy
+                            df[lat_col] = pd.to_numeric(df[lat_col], errors="coerce")
+                            df[lon_col] = pd.to_numeric(df[lon_col], errors="coerce")
+                            
                             df["DIRECCION_EXACTA_WEB"] = None
                             progreso_bar = st.progress(0)
                             for idx, f in enumerate(df.index):
-                                loc = reverse_service((df.at[f, lat_col], df.at[f, lon_col]))
-                                if loc: 
-                                    df.at[f, "DIRECCION_EXACTA_WEB"] = loc.address
+                                lat_val = df.at[f, lat_col]
+                                lon_val = df.at[f, lon_col]
+                                
+                                if pd.notna(lat_val) and pd.notna(lon_val):
+                                    loc = reverse_service((lat_val, lon_val))
+                                    if loc: 
+                                        df.at[f, "DIRECCION_EXACTA_WEB"] = loc.address
                                 progreso_bar.progress(int(((idx+1)/total)*100))
 
                             st.success("¡Conversión Terminada!")
