@@ -1,6 +1,5 @@
 # ==========================================================
-# GEO AI MX v5.2 (Edición Web Móvil) 
-# ==========================================================
+# GEO ASG MX(Edición Web Móvil)  ==========================================================
 
 import os
 import io
@@ -43,6 +42,30 @@ st.markdown("""
     </style>
 """, unsafe_allow_html=True)
 
+# ==========================================================
+# CANDADO DE SEGURIDAD INTERNO
+# ==========================================================
+if "auth" in st.secrets:
+    password_correct = False
+    if "password" not in st.session_state:
+        st.session_state["password"] = ""
+        
+    def check_password():
+        if st.session_state["password"] == st.secrets["auth"]["password"]:
+            st.session_state["password_correct"] = True
+            del st.session_state["password"]  # Limpiar contraseña
+        else:
+            st.session_state["password_correct"] = False
+
+    if "password_correct" not in st.session_state:
+        st.text_input("Introduce la contraseña de acceso para la operación:", type="password", key="password", on_change=check_password)
+        st.stop()
+    elif not st.session_state["password_correct"]:
+        st.text_input("Contraseña incorrecta. Intenta de nuevo:", type="password", key="password", on_change=check_password)
+        st.error("🔒 Acceso denegado.")
+        st.stop()
+# ==========================================================
+
 st.title("🗺️ GEO ASG MX")
 st.subheader("Sistema de Logística y Enrutamiento Móvil")
 st.write("Optimiza tus rutas de trabajo en campo directo desde tu celular.")
@@ -66,7 +89,7 @@ with tab1:
         if st.button("🚀 Calcular Ruta Óptima y Crear Enlaces"):
             with st.spinner("Calculando logística y enrutamiento..."):
                 try:
-                    geolocator = Nominatim(user_agent="geo_ai_mx_v52_web")
+                    geolocator = Nominatim(user_agent="geo_ai_mx_v521_web")
                     
                     loc_salida = geolocator.geocode(dir_salida)
                     if not loc_salida:
@@ -165,7 +188,7 @@ with tab1:
                     st.error(f"Error en el procesamiento: {e}")
 
 # ==========================================================
-# PESTAÑA 2: GEOCODIFICACIÓN WEB (CORREGIDA)
+# PESTAÑA 2: GEOCODIFICACIÓN WEB
 # ==========================================================
 with tab2:
     st.header("🌐 Geocodificación Web")
@@ -177,7 +200,7 @@ with tab2:
             with st.spinner("Consultando servidores públicos..."):
                 try:
                     df = pd.read_excel(archivo_geo)
-                    geolocator = Nominatim(user_agent="geo_ai_mx_v52_web_converter")
+                    geolocator = Nominatim(user_agent="geo_ai_mx_v521_web_converter")
                     geocode_service = RateLimiter(geolocator.geocode, min_delay_seconds=1.1)
                     reverse_service = RateLimiter(geolocator.reverse, min_delay_seconds=1.1)
                     total = len(df)
@@ -203,7 +226,6 @@ with tab2:
                                 df.to_excel(writer, index=False)
                             st.download_button("⬇️ Descargar Resultado", data=buffer.getvalue(), file_name="RESULTADO_WEB_CONVERTIDO.xlsx", mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
                     else:
-                        # CORRECCIÓN AQUÍ: Ampliado el criterio de búsqueda para nombres de columnas tolerantes a minúsculas y variaciones
                         columnas_dict = {c.upper().strip(): c for c in df.columns}
                         lat_col = next((columnas_dict[c] for c in ["LAT", "LATITUD", "Y"] if c in columnas_dict), None)
                         lon_col = next((columnas_dict[c] for c in ["LON", "LONG", "LONGITUD", "X"] if c in columnas_dict), None)
@@ -211,7 +233,6 @@ with tab2:
                         if not lat_col or not lon_col:
                             st.error("Faltan columnas de Latitud ('LAT') o Longitud ('LON') en tu Excel.")
                         else:
-                            # Asegurar la conversión numérica antes de pasar los datos a Geopy
                             df[lat_col] = pd.to_numeric(df[lat_col], errors="coerce")
                             df[lon_col] = pd.to_numeric(df[lon_col], errors="coerce")
                             
